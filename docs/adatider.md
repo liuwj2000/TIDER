@@ -64,7 +64,7 @@ To evaluate a second missing rate, use `--drop_rate 0.4` and a distinct checkpoi
 | `--u_bias_dim` | 4 | Channel-bias dimension `D_U`. |
 | `--lambda_spatial` | 0.01 | Batch graph penalty weight. Setting it to zero disables the penalty and keeps the channel bias in the reconstruction. |
 
-See the [full CLI reference](reproduction.md#command-line-arguments) for the remaining options. For short or nearly constant data, use a candidate count below the real-FFT bin count and ensure enough nonzero spectral peaks. This avoids selecting the DC bin and attempting to divide by zero. The model checkpoint stores trainable weights. The input shape, model arguments and detected period order are needed to reconstruct the Fourier bases when reloading outside the CLI.
+See the [full CLI reference](tider.md#command-line-arguments) for the remaining options. For short or nearly constant data, use a candidate count below the real-FFT bin count and ensure enough nonzero spectral peaks. This avoids selecting the DC bin and attempting to divide by zero. The model checkpoint stores trainable weights. The input shape, model arguments and detected period order are needed to reconstruct the Fourier bases when reloading outside the CLI.
 
 ## Scope of experiment reproduction
 
