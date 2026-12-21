@@ -12,20 +12,70 @@
 
 The learned time embeddings are defined over the supplied time span. `infer` selects existing time indices from that span. Scoring just the final columns therefore remains an imputation task.
 
+## TIDER implementation
+
+The model in [`TIDER.py`](../TIDER.py) stores one learned row per channel and one trend row and bias row per time index. For the requested channel and time indices it constructs these factors:
+
+```text
+channel factor = [channel_embedding | ones(D_b)]
+time factor    = [alpha * trend + beta * seasonality | time_bias]
+reconstruction = channel_factor @ time_factor.T
+```
+
+The code stores time along the first axis of the time factor. With `B` selected channels, `S` requested time indices, latent width `D` and time-bias width `D_b`, the factors have shapes `(B, D + D_b)` and `(S, D + D_b)`. The reconstruction has shape `(B, S)`. The ones block broadcasts the summed time bias across all selected channels. A two-element softmax yields the shared weights `alpha` and `beta`. For seasonality, the script evaluates sine and cosine waves at harmonics of the base period passed in `--seasonality` and learns their coefficient vectors.
+
+TIDER fits these factors with Adam by minimizing mean squared error on the observed entries of the training copy. Enabled penalties apply to the factor norms, time-bias lag residuals and trend embeddings. [ICLR paper](https://openreview.net/forum?id=rdjeCNUS6TG)
+
+## AdaTIDER implementation
+
+The class in [`adaTIDER.py`](../adaTIDER.py) is also named `TIDER`. AdaTIDER estimates periods from the input with a real FFT, then learns the coefficients of their Fourier bases together with the channel, trend and bias embeddings.
+
+```text
+channel factor = [channel_embedding | ones(D_b) | channel_bias]
+time factor    = [alpha * trend + beta * multi_period_seasonality | time_bias | ones(D_u)]
+reconstruction = channel_factor @ time_factor.T
+```
+
+The extra `D_u` coordinates add a time-independent offset to each channel. During training, the channel-bias embeddings of the current batch also produce the affinity matrix used to regularize the main channel embeddings. AdaTIDER adds that graph penalty when `--lambda_spatial` is positive. The Fourier bases are cached for full-span training and rebuilt for inference on the final scoring window. [TKDE paper](https://doi.org/10.1109/TKDE.2025.3558405) · [AdaTIDER reproduction guide](adatider.md)
+
 ## Tensor shapes and model functions
 
-The paper writes the time representation with time in columns. The code stores it with time in rows. With a batch of `B` channels, `S` requested time indices, latent dimension `D`, and time-bias dimension `D_b`, TIDER combines factors of shape `(B, D+D_b)` and `(S, D+D_b)` to produce `(B, S)` via `ms @ mt.T`. AdaTIDER appends `u_bias_dim` additional coordinates to both factors.
+The table covers each method and property of the `TIDER` class. In the code, `roads` denotes channel indices and `times` denotes time indices. [`TIDER.py`](../TIDER.py) · [`adaTIDER.py`](../adaTIDER.py)
 
-| Paper concept | Implementation |
+| Method or property | Role in the released code |
 | --- | --- |
-| Channel representation | `getu` reads `s_embeddings`. A block of ones makes the time bias shared across channels. AdaTIDER adds a channel embedding that is paired with ones on the time side. |
-| Trend | `getv_trend` reads `t_embeddings_trend` at requested time indices, yielding `(S,D)`. The paper constrains neighboring time positions. In the public TIDER script, `trend_loss` differences neighboring latent coordinates in the `(T,D)` embedding. AdaTIDER first transposes and then differences neighboring time steps. |
-| Seasonality | `getv_season` returns `(S,D)`, summing sine and cosine basis functions times learned coefficient vectors in `t_embeddings_season`. TIDER uses a base period supplied as `seasonality`. Harmonic indices in the code start at zero, whereas paper Eq. 8 starts at one. |
-| Local temporal bias | `bias_t` yields a vector at every time point. `bias_loss` aligns and transforms lagged slices with one linear map per lag. `arloss_bias` takes the norm of the residual. The released default lag list includes lag zero. |
-| Weighted reconstruction | `getv` mixes trend and seasonality with two trainable softmax weights, appends time bias, then `_forward` multiplies the channel and time factors. |
-| Spatial regularization | AdaTIDER's `spatialloss` forms an affinity from the current batch's channel-bias embeddings and uses a Laplacian penalty on the main embeddings. TIDER defines a separate `spatialloss` helper that is unused in its training loop. |
+| `__init__` | Allocates the channel, trend, Fourier coefficient and temporal-bias embeddings, the two mixture logits, and one bias projection per lag. AdaTIDER also allocates the channel-bias embedding and Fourier caches for full-span and final-window inference. |
+| `_forward` | Calls `getu` and `getv` for the provided index arrays and multiplies their factors to return the reconstruction. AdaTIDER forwards `if_infer` to select the Fourier cache. |
+| `forward` | Builds indices for the complete time axis and reconstructs every time column for the supplied channel batch. This is the path used by the observation loss. |
+| `infer` | Builds indices for all channels and the final `n_step` time columns and calls `_forward`. Both scripts use the device configured by the CLI for the time indices. AdaTIDER also fills its final-window Fourier cache. |
+| `bias_loss` | Aligns temporal-bias embeddings at each configured lag, sums their learned linear projections and subtracts the matching current bias vector. It returns the residual tensor for `arloss_bias`. Both default lag lists include lag zero. |
+| `get_device` | Property that returns the device of the main channel embedding weights. |
+| `getu` | Selects main channel embeddings and appends ones for the bias at each time point. AdaTIDER also appends the learned channel-bias embedding. |
+| `getv` | Retrieves trend and seasonality, mixes them with the two softmax weights and appends temporal bias. AdaTIDER adds ones for the channel-bias product. |
+| `getv_trend` | Looks up the trend embedding for each requested timestamp and returns a matrix of shape `(S, D)`. |
+| `getv_season` | Multiplies the sine and cosine values by their learned coefficient vectors and sums the terms into a matrix of shape `(S, D)`. TIDER uses the supplied period. AdaTIDER sums over the estimated periods using the full-span or inference cache. |
+| `calc_x_vec` | In `TIDER.py`, evaluates the sine and cosine for harmonic index `n` at the requested times using `2*pi*n/seasonal`. AdaTIDER computes these bases in `__init__` and `infer`. |
 
-Both scripts' factor, bias and trend penalties use `torch.linalg.norm` as implemented. The ICLR paper presents squared-norm penalties. `update_obs` is defined in both files and is not used by the CLI path. AdaTIDER declares `F_ada`, while the active spatial loss is computed directly from `s_embeddings_bias`.
+## Training and evaluation functions
+
+| Function | Role in the released code |
+| --- | --- |
+| `get_top_freq` | AdaTIDER's FFT helper. It fills gaps for spectral analysis, ranks frequency bins and converts the selected bins to distinct integer periods. See [AdaTIDER period selection](#adatider-period-selection). |
+| `obsloss` | Takes a channel batch from the input copy, moves it to the model's device, reconstructs the corresponding rows with `forward` and calls `obsLossF`. |
+| `obsLossF` | Uses the non-NaN entries of the target copy to select paired targets and predictions, then computes their mean squared error. |
+| `l2loss` | Evaluates both factors over all channels and times and adds their separately weighted `torch.linalg.norm` values. The CLI supplies `--eta` for both weights. |
+| `arloss_bias` | Evaluates `bias_loss` over the full time axis and scales its residual norm by `--lambda_ar`. |
+| `trend_loss` | Differences adjacent entries of the trend embedding and scales the norm by `--lambda_trend`. TIDER differences latent coordinates in the stored `(T, D)` tensor. AdaTIDER transposes first and differences time steps. |
+| `spatialloss` | TIDER accepts a precomputed graph Laplacian for this helper. The TIDER CLI objective omits it. AdaTIDER computes a batch Laplacian from the channel-bias embeddings and applies it to the main channel embeddings. |
+| `train.train_step` | Computes the observation loss and enabled regularizers for one batch. With the training flag set, it clears gradients, backpropagates and updates the parameters. |
+| `train.train_epoch` | Shuffles channel indices, groups them into batches and returns the NaN-aware mean of the batch objectives. The validation pass uses the same batching helper with optimizer updates disabled. |
+| `train` | Runs the configured number of epochs, evaluates the validation objective after each training pass and writes the best model state dictionary to `--save_path`. |
+| `one_snapshot` | Creates the model and Adam optimizer, runs `train`, reinstantiates the model and loads the selected state dictionary. It prints the learned mixture weights and calls `test`. |
+| `test` | Runs inference with gradients disabled, selects predictions and non-NaN test targets in the final scoring window and returns paired NumPy arrays. |
+| `evaluated_message` | Formats RMSE and MAE over the evaluated pairs. It computes the maximum absolute error and `MAEP` on the subset with nonzero targets. The percentage-error term divides absolute error by the signed target and reports a fraction. |
+| `update_obs` | Copies observed entries from its second input into the first input in place while skipping the final time column. The CLI training and test flow leaves this helper unused. |
+
+The factor, trend and bias penalties use norms in the released scripts. The ICLR paper specifies corresponding squared-norm penalties and indexes the Fourier harmonics from one. The released scripts count harmonics from zero. AdaTIDER allocates an `F_ada` layer. The active graph penalty uses `s_embeddings_bias` directly. For reproducibility, both scripts parse arguments at module load, set their NumPy and PyTorch seeds and depend on CLI state for the checkpoint path.
 
 ## Mask details
 
