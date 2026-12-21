@@ -82,6 +82,7 @@ class TIDER(nn.Module):
         mt = self.getv(times)
         # mt: (T,dim_size+bias_dim)
 
+        # All channel-time pairs for this batch have shape (len(roads), len(times)).
         return torch.mm(ms, mt.t())
         # (batch_size, T)
 
@@ -289,6 +290,7 @@ def trend_loss(model, lambda_trend_):
     times = torch.arange(t).to(device_)
     trend = model.t_embeddings_trend(times)
 
+    # The stored embedding is (T, D), so this released loss differences latent coordinates.
     loss = trend[:, 1:]-trend[:, :-1]
     loss = torch.linalg.norm(loss)
     
@@ -379,6 +381,7 @@ def test(model, x_unobs, n_test):
 
     
 
+    # Score only non-NaN test entries in the final n_test time columns.
     x = x_unobs[:, -n_test:].to(xhat.device)
     mask = torch.logical_not(x.isnan())
     
@@ -511,6 +514,7 @@ if __name__ == "__main__":
      
     c_len=list(range(x.shape[1]))
     
+    # Each row draws its own time permutation; the last index stays in all three copies.
     for i in range(x.shape[0]):
             random.shuffle(c_len)
             trn[i][c_len[:int(x.shape[1]*args.valid)]]=np.nan

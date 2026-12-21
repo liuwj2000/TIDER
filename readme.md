@@ -1,63 +1,50 @@
 # TIDER
-Code for paper titled 'Multivariate Time-series Imputation with Disentangled Temporal Representations'.
 
-Code is written in PyTorch v1.9.0+cu111. Python version is Python 3.6.9.  
+TIDER fills missing entries in a multivariate time series by factorizing a channel-by-time matrix and modeling trend, seasonality, and local bias. This repository contains the implementation for [Multivariate Time-series Imputation with Disentangled Temporal Representations](https://openreview.net/forum?id=rdjeCNUS6TG) (ICLR 2023), along with the later [AdaTIDER extension](https://xiucheng.org/assets/pdfs/tkde25-adatider.pdf).
 
-## To run the model
+## Run a small example on CPU
 
-Simply 'python3 TIDER.py' can conduct the training, validation and testing process.
+From the repository root, create a Python 3.12 environment.
 
-##Detailed explanations of hyperparameters:
-•	`--save_path`: address to save the optimal model parameters.
+```sh
+python -m venv .venv
+```
 
-•	`--datadir`: address of time-series data.
+Activate it with `source .venv/bin/activate` on Linux/macOS or `.\.venv\Scripts\Activate.ps1` in PowerShell. If activation is unavailable, use the environment's Python executable directly. On Linux and Windows, install the CPU build and dependencies with the following commands.
 
-•	`--device`: cpu / gpu device.
+```sh
+python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+```
 
-•	`--valid`: proportion of validation data.
+On macOS, use `python -m pip install torch==2.5.1` followed by `python -m pip install -r requirements.txt`. The original release used Python 3.6.9 and PyTorch 1.9.0+cu111. The commands above provide a separate environment for inspecting and running the released scripts on CPU. For CUDA builds, see the [PyTorch installation instructions for 2.5.1](https://pytorch.org/get-started/previous-versions/#v251).
 
-•	`--drop_rate`: data removing rate
+Generate a 6-channel, 96-step synthetic matrix and run both entry points. Each command uses one line in Bash or PowerShell.
 
-•	`--eta`: hyperparameter for L2 regularization
+```sh
+python examples/make_demo_data.py runs/demo.txt
+python TIDER.py --datadir runs/demo.txt --device cpu --save_path runs/tider-demo.pt --n_test 96 --num_epochs 5 --batch_size 6 --dim_size 8 --bias_dimension 2 --seasonality 24 --season_num 3 --learning_rate 0.01
+python adaTIDER.py --datadir runs/demo.txt --device cpu --save_path runs/adatider-demo.pt --n_test 96 --num_epochs 5 --batch_size 6 --dim_size 10 --bias_dimension 2 --season_num 3 --topk_freq 2 --learning_rate 0.01
+```
 
-•	`--n_test`: testing set temporal length
+Each training command prints the input shape, best epoch index, learned trend and seasonality weights, and finite RMSE, MAE and `MAEP` (the script's label for MAPE). It writes the best validation checkpoint to `--save_path`. The example checks data loading, training, checkpoint reload and evaluation. Metric values vary because the entry points do not seed Python's shuffle.
 
-•	`--num_epochs`: number of epochs
+## Use a different dataset
 
-•	`--batch_size`: batch size
+Pass a floating-point matrix of shape `(N, T)`, with channels in rows, ordered time steps in columns, and `NaN` for missing values. Use a headerless, comma-delimited `.txt` or a NumPy `.npy` file. AdaTIDER slices `.npy` inputs to the first 100 rows and 1,000 columns. Supply `.txt` to use the entire matrix in AdaTIDER. Set `--n_test` to the number of final columns to score (set it to `T` for scoring across the whole time span), and create the checkpoint's parent directory before running.
 
-•	`--dim_size`: dimension of feature matrix
+- [Data sources and preparation](docs/data.md) covers Guangzhou, Solar-Energy and Westminster.
+- [Experiment and reproduction guide](docs/reproduction.md) covers the paper settings, CLI options, metrics, determinism, and the artifacts needed to reproduce the reported tables.
+- [Code walkthrough](docs/code-walkthrough.md) maps the paper's components to the released implementation and describes the split and frequency estimation behavior.
 
-•	`--lag_list`: W of bias matrix
+## Citation
 
-•	`--lambda_ar`: weight for bias matrix constraint function
-
-•	`--lambda_trend`: weight for trend matrix constraint function
-
-•	`--bias_dimension`: dimension for bias feature matrix
-
-•	`--season_num`: K
-
-•	`--seasonality`: seasonality of time-series
-
-•	`--learning_rate`: learning rate
-
-•	`--lambda_trend`: control the loss function of trend matrix
-
-
-For Guangzhou data: It is a 214*61*144 tensor, we can first transfer it into a 214*8784 matrix, then use the last 500 columns as the processed matrix
-
-For Westminster data: a csdn blog is close to our processed: https://blog.csdn.net/qq_40206371/article/details/128932640
-
-
-# AdaTIDER
-
-nearly same as TIDER. The differences lies in:
-
-• no hyperparameter 'seasonality'
-
-• lambda_spatial: control the Laplacian regularization term for matrix U
-
-• topk_freq: the number of frequencies selected in multi-periods seasonality matrix.
-
-
+```bibtex
+@inproceedings{liu2023multivariate,
+  title={Multivariate Time-series Imputation with Disentangled Temporal Representations},
+  author={Liu, Shuai and Li, Xiucheng and Cong, Gao and Chen, Yile and Jiang, Yue},
+  booktitle={International Conference on Learning Representations},
+  year={2023},
+  url={https://openreview.net/forum?id=rdjeCNUS6TG}
+}
+```

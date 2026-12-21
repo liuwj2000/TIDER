@@ -29,6 +29,7 @@ def get_top_freq(x,topk_freq):
     for i in range(x_new.shape[0]):
       x_new[i,:].masked_fill_(mask_new[i,:]==True,mean_new[i])
 
+    # Take an FFT along the time axis after mean-filling the available channels.
     af=torch.fft.rfft(x_new,dim=1)
     
     freq_A=abs(af).mean(0)
@@ -346,6 +347,7 @@ def spatialloss(model: nn.Module, roads):
     sf=torch.nn.Softmax(dim=1)
     
     
+    # Build a batch-local affinity from the learned channel-bias embeddings.
     A=(bias_u@bias_u.T)
     A=sf(A)
     d=torch.sqrt(torch.sum(A,axis=1))
@@ -634,6 +636,7 @@ if __name__ == "__main__":
 
 
     data = args.datadir
+    # Use text for the full matrix. The historical NumPy path limits both axes.
     if(os.path.splitext(data)[1]=='.txt'):
       data_=open(data,'r')
 
@@ -649,6 +652,7 @@ if __name__ == "__main__":
      
     c_len=list(range(x.shape[1]))
     
+    # The final shuffled index remains in training, validation and test.
     for i in range(x.shape[0]):
             random.shuffle(c_len)
             trn[i][c_len[:int(x.shape[1]*args.valid)]]=np.nan
@@ -686,6 +690,7 @@ if __name__ == "__main__":
     
     #get topk frequencies ¡¾those with largest amplitude¡¿
     topk_freq=args.topk_freq
+    # Frequency estimation uses the input before applying the artificial masks.
     seasonality=get_top_freq(x,topk_freq)
     topk_freq=len(seasonality)
     print(seasonality)
