@@ -1,5 +1,7 @@
 # Experiments and reproduction
 
+The experiment commands below apply to the ICLR TIDER model. See the [AdaTIDER reproduction guide](adatider.md) for the TKDE protocol and AdaTIDER commands.
+
 Start with the [CPU example](../readme.md#run-a-small-example-on-cpu) to check the installation. Prepare the target matrix with the [data guide](data.md). The CLI workflow creates a random entry mask, fits model parameters with Adam, reloads the checkpoint with the lowest validation objective and reports test metrics in the selected time window. Both scripts choose the checkpoint using the observed-entry loss plus the enabled regularizers.
 
 The CPU example was checked on Windows with Python 3.12.14, PyTorch 2.5.1+cpu and the pinned dependencies. Both scripts wrote a checkpoint and printed finite metrics. With Python's shuffle seed set to 101, each script also printed identical metrics across two runs on that setup.

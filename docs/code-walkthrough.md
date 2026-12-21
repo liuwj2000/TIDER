@@ -41,4 +41,6 @@ The `[:-1]` slices in the two assignments keep the last shuffled index in all th
 
 ## AdaTIDER period selection
 
+The [AdaTIDER reproduction guide](adatider.md#what-the-code-trains) maps the AdaTIDER-specific functions to the training workflow and documents the graph and period-coefficient computations.
+
 `get_top_freq` drops all-missing rows for spectral analysis, fills NaNs in the remaining rows with the corresponding row mean, computes a real FFT over time, and averages magnitudes across channels. It suppresses the DC bin by setting its magnitude to zero. It selects high-magnitude bins, converts them to integer periods and deduplicates the periods. This runs on `x`, the input matrix before artificial masking. So artificially held-out observations can influence period selection. The original NaNs still participate as missing data in the training and test masks. The model uses these periods for cached sinusoidal bases and recomputes the bases for its final-window inference.
