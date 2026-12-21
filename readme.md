@@ -34,7 +34,8 @@ Each training command prints the input shape, best epoch index, learned trend an
 Pass a floating-point matrix of shape `(N, T)`, with channels in rows, ordered time steps in columns, and `NaN` for missing values. Use a headerless, comma-delimited `.txt` or a NumPy `.npy` file. AdaTIDER slices `.npy` inputs to the first 100 rows and 1,000 columns. Supply `.txt` to use the entire matrix in AdaTIDER. Set `--n_test` to the number of final columns to score (set it to `T` for scoring across the whole time span), and create the checkpoint's parent directory before running.
 
 - [Data sources and preparation](docs/data.md) covers Guangzhou, Solar-Energy and Westminster.
-- [Experiment and reproduction guide](docs/reproduction.md) covers the paper settings, CLI options, metrics, determinism, and the artifacts needed to reproduce the reported tables.
+- [TIDER experiment and reproduction guide](docs/reproduction.md) covers the ICLR settings, shared CLI options, metrics and determinism.
+- [AdaTIDER reproduction guide](docs/adatider.md) covers the TKDE experiment protocol, full-matrix inputs, FFT-based period selection, the graph penalty and a seeded Guangzhou run.
 - [Code walkthrough](docs/code-walkthrough.md) maps the paper's components to the released implementation and describes the split and frequency estimation behavior.
 
 ## Citation
@@ -46,5 +47,13 @@ Pass a floating-point matrix of shape `(N, T)`, with channels in rows, ordered t
   booktitle={International Conference on Learning Representations},
   year={2023},
   url={https://openreview.net/forum?id=rdjeCNUS6TG}
+}
+
+@article{liu2025disentangling,
+  title={Disentangling Dynamics: Advanced, Scalable and Explainable Imputation for Multivariate Time Series},
+  author={Liu, Shuai and Li, Xiucheng and Chen, Yile and Jiang, Yue and Cong, Gao},
+  journal={IEEE Transactions on Knowledge and Data Engineering},
+  year={2025},
+  doi={10.1109/TKDE.2025.3558405}
 }
 ```

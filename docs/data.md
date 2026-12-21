@@ -2,13 +2,15 @@
 
 The training scripts accept a two-dimensional floating-point array with shape `(N, T)`, where each row identifies one channel and each column represents one time step. Order the time axis before exporting. Use the same sampling interval for all channels, represent missing values with `NaN`, and preserve real zeros. Observed values should be finite. The loader reads NumPy `.npy` arrays and comma-delimited `.txt` matrices without headers or index columns. In AdaTIDER, `.npy` is truncated to `[:100, :1000]` before splitting. Export a `.txt` for full-matrix AdaTIDER runs.
 
-| ICLR dataset | Input shape | Sampling interval | Source |
+| Dataset | Input shape | Sampling interval | Source |
 | --- | --- | --- | --- |
 | Guangzhou | 214 × 500 | 10 minutes | [Urban Traffic Speed Dataset of Guangzhou, China, v1](https://zenodo.org/records/1205229) |
 | Solar-Energy | 137 × 52,560 | 10 minutes | [Multivariate time-series data repository](https://github.com/laiguokun/multivariate-time-series-data/tree/master/solar-energy) |
 | Westminster | 7,489 × 744 | 1 hour | [Uber Movement Speeds schema and access notes](https://medium.com/uber-movement/working-with-uber-movement-speeds-data-cc01d35937b3) |
 
 Sizes and intervals are from Appendix A.2 and Table 4 of the [ICLR paper](https://openreview.net/pdf?id=rdjeCNUS6TG). The public sources and conversion recipes below produce inputs for the released script. The exact processed files and original masks used for the published runs are not included in this repository.
+
+These same three matrices are used in the TKDE study. See the [AdaTIDER data commands](adatider.md#run-on-public-data) for the full-matrix text format and the additional Westminster-Central case.
 
 ## Guangzhou traffic
 
